@@ -155,7 +155,7 @@
 
   <div id="cloud-auth" style="position:fixed;inset:0;z-index:100;background:#101522;display:flex;align-items:center;justify-content:center;padding:20px">
     <form id="cloud-form" style="width:min(100%,380px);background:#1b2335;padding:24px;border-radius:18px;display:grid;gap:12px">
-      <h2 style="font-size:24px;font-weight:800">학생 계정 로그인</h2>
+      <h2 style="font-size:24px;font-weight:800">수업 계정 로그인</h2>
       <p>수업 기록을 계정별로 저장합니다. 실제 환자의 개인정보는 입력하지 마세요.</p>
       <input id="cloud-email" type="email" required autocomplete="email" placeholder="이메일" style="background:#101522;padding:12px;border-radius:8px">
       <input id="cloud-password" type="password" required minlength="8" autocomplete="current-password" placeholder="비밀번호 (8자 이상)" style="background:#101522;padding:12px;border-radius:8px">
@@ -796,7 +796,16 @@
         const {data, error} = signup
           ? await cloud.auth.signUp({email,password,options:{emailRedirectTo:location.origin}})
           : await cloud.auth.signInWithPassword({email,password});
-        if (error) { cloudMessage(error.message); return; }
+        if (error) {
+          if (error.code === 'over_email_send_rate_limit' || /email rate limit/i.test(error.message)) {
+            cloudMessage('Supabase 이메일 발송 한도에 도달했습니다. 약 1시간 후 다시 시도하세요. 수업 운영에는 별도 SMTP 설정이 필요합니다.');
+          } else if (error.code === 'email_not_confirmed') {
+            cloudMessage('이메일 확인이 필요합니다. 받은 편지함과 스팸함의 확인 링크를 확인하세요.');
+          } else if (error.code === 'invalid_credentials') {
+            cloudMessage('이메일 또는 비밀번호가 올바르지 않습니다. 처음 사용하면 새 계정을 만드세요.');
+          } else cloudMessage(error.message);
+          return;
+        }
         if (data.session) await startCloudSession(data.session);
         else cloudMessage('이메일의 확인 링크를 누른 뒤 로그인하세요.');
       } catch (e) { cloudMessage('연결 오류가 발생했습니다.'); }
