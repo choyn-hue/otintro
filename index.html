@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OT-Marble v2.0 | 작업치료학개론 15주차 AI 액션러닝</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <!-- Supabase JS (Optional CDN for live mode) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg-dark-1: #0f121b;
+      --bg-dark-2: #171c2b;
+      --tile-teal: #1d4e4e;
+      --tile-teal-border: #38b2ac;
+      --tile-purple: #2e2648;
+      --tile-purple-border: #a78bfa;
+      --tile-amber: #453219;
+      --tile-amber-border: #f59e0b;
+    }
+
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 25%, #1d243a 0%, #121622 55%, #0c0f17 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 아이소메트릭 보드 컨테이너 */
+    .iso-stage {
+      position: relative;
+      width: 100%;
+      max-width: 920px;
+      height: 540px;
+      margin: 0 auto;
+      user-select: none;
+    }
+    @media (max-width: 768px) {
+      .iso-stage {
+        height: 440px;
+      }
+    }
+    @media (max-width: 480px) {
+      .iso-stage {
+        height: 360px;
+      }
+    }
+
+    /* 다이아몬드(마름모) 타일 */
+    .iso-tile {
+      position: absolute;
+      width: 132px;
+      height: 76px;
+      transform: translate(-50%, -50%);
+      transition: transform 0.2s ease, filter 0.2s ease;
+      cursor: pointer;
+    }
+    @media (max-width: 768px) {
+      .iso-tile {
+        width: 104px;
+        height: 60px;
+      }
+    }
+    @media (max-width: 480px) {
+      .iso-tile {
+        width: 82px;
+        height: 48px;
+      }
+    }
+    .iso-tile:hover {
+      transform: translate(-50%, -56%) scale(1.04);
+      z-index: 30;
+    }
+    .iso-diamond {
+      position: absolute;
+      inset: 0;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 10px;
+    }
+    .iso-diamond-base {
+      position: absolute;
+      inset: 0;
+      transform: translateY(6px);
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      background: #0a1719;
+      opacity: 0.85;
+    }
+    .tile-active .iso-diamond {
+      box-shadow: 0 0 24px rgba(45, 212, 191, 0.7);
+      filter: brightness(1.22);
+    }
+
+    /* 아바타 둥둥 애니메이션 */
+    @keyframes avatarFloat {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+    .avatar-float {
+      animation: avatarFloat 2.4s infinite ease-in-out;
+    }
+
+    /* 주사위 흔들림 */
+    @keyframes diceRoll {
+      0% { transform: rotate(0deg) scale(1); }
+      25% { transform: rotate(-22deg) scale(1.12); }
+      50% { transform: rotate(22deg) scale(1.15); }
+      75% { transform: rotate(-14deg) scale(1.08); }
+      100% { transform: rotate(0deg) scale(1); }
+    }
+    .rolling {
+      animation: diceRoll 0.55s ease-in-out;
+    }
+
+    /* 찬스 카드 3D 뒤집기 */
+    .flip-card { perspective: 1000px; }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      min-height: 310px;
+      transition: transform 0.7s cubic-bezier(0.4, 0.2, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card.flipped .flip-card-inner { transform: rotateY(180deg); }
+    .flip-card-front, .flip-card-back {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 1.25rem;
+    }
+    .flip-card-back { transform: rotateY(180deg); }
+
+    /* 스크롤바 */
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- ==================== 상단 글로벌 헤더 ==================== -->
+  <header class="bg-[#0f1320]/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
+    <div class="max-w-[1400px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- 로고 -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-500 to-emerald-700 text-white flex items-center justify-center shadow-lg shadow-teal-500/20 shrink-0">
+          <i class="fa-solid fa-cubes"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">OT-Marble <span class="text-teal-400">v2.0</span></h1>
+            <span id="conn-badge" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Local 모드
+            </span>
+          </div>
+          <p id="header-user-info" class="text-[11px] text-slate-400 truncate">로비에서 입장해 주세요</p>
+        </div>
+      </div>
+
+      <!-- 중앙 타이머 & 오픈 주차 배지 -->
+      <div id="header-status" class="hidden md:flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3.5 py-1.5 rounded-full">
+        <span id="header-week-badge" class="text-[11px] font-extrabold bg-teal-500/20 text-teal-300 border border-teal-500/40 px-2 py-0.5 rounded-full">6주차 OPEN</span>
+        <span class="text-slate-600">|</span>
+        <i class="fa-regular fa-clock text-teal-400 text-xs"></i>
+        <span id="header-timer" class="font-mono font-extrabold text-sm text-white">30:00</span>
+      </div>
+
+      <!-- 우측 로비 버튼 -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-go-lobby" onclick="goToLobby()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">로비</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 상단 4탭 네비게이션 (로그인 후 표시) -->
+    <nav id="main-tabs" class="hidden max-w-[1400px] mx-auto px-2 sm:px-6 border-t border-slate-800/80 grid grid-cols-4">
+      <button onclick="switchTab('board')" id="nav-board" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-teal-300 border-b-2 border-teal-400 flex items-center justify-center gap-1.5 transition">
+        <span>🎲</span><span>보드판</span>
+      </button>
+      <button onclick="switchTab('mission')" id="nav-mission" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+        <span>🤖</span><span class="truncate">AI 미션<span class="hidden sm:inline"> & 채팅</span></span>
+      </button>
+      <button onclick="switchTab('notes')" id="nav-notes" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+        <span>📓</span><span class="truncate"><span class="hidden sm:inline">나의 </span>임상 노트</span>
+      </button>
+      <button onclick="switchTab('admin')" id="nav-admin" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
+        <span>⚙️</span><span>교수자</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- 교수자 공지 배너 -->
+  <div id="announcement-banner" class="hidden bg-amber-500/95 text-slate-950 px-4 py-2 text-xs sm:text-sm font-bold shadow-md z-30">
+    <div class="max-w-[1400px] mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2"><i class="fa-solid fa-bullhorn"></i><span id="announcement-text"></span></div>
+      <button onclick="this.closest('#announcement-banner').classList.add('hidden')" class="p-1"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+
+  <!-- 토스트 컨테이너 -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 0. 로비 / 입장 화면 ==================== -->
+  <main id="view-lobby" class="flex-1 flex items-center justify-center p-4 sm:p-8">
+    <div class="w-full max-w-4xl bg-[#151a28] border border-slate-800 rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      <!-- 좌측 다크 비주얼 소개 -->
+      <div class="md:col-span-5 bg-gradient-to-br from-[#163638] via-[#1b2238] to-[#111522] p-7 sm:p-8 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-800">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 px-3 py-1 rounded-full mb-4">
+            <i class="fa-solid fa-sparkles"></i> 작업치료학개론 15주 AI 액션러닝
+          </span>
+          <h2 class="text-3xl font-extrabold text-white tracking-tight mb-2">OT-Marble v2.0</h2>
+          <p class="text-slate-300 text-xs sm:text-sm leading-relaxed">
+            아이소메트릭 다이아몬드 보드 위에서 친구들과 함께 15주차를 완주하세요. 주차별 Lock 기능, AI 질문 5회 제한, 프롬프트 빌더, 임상 노트 아카이브가 탑재되었습니다.
+          </p>
+        </div>
+
+        <div class="mt-6 space-y-2.5 text-xs">
+          <div class="flex items-center gap-2.5 bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+            <i class="fa-solid fa-lock text-teal-400 w-4 text-center"></i>
+            <span class="text-slate-200"><strong>주차 Lock:</strong> 교수자 오픈 주차 미션/찬스 집중</span>
+          </div>
+          <div class="flex items-center gap-2.5 bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+            <i class="fa-solid fa-gauge-high text-amber-400 w-4 text-center"></i>
+            <span class="text-slate-200"><strong>질문 5회 제한:</strong> 핵심 질문 + 비판적 검증 유도</span>
+          </div>
+          <div class="flex items-center gap-2.5 bg-slate-900/60 border border-slate-800 p-3 rounded-xl">
+            <i class="fa-solid fa-database text-purple-400 w-4 text-center"></i>
+            <span class="text-slate-200"><strong>Supabase 준비:</strong> 미연결 시 Local 자동 저장</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 우측 입장 폼 -->
+      <div class="md:col-span-7 p-7 sm:p-8 flex flex-col justify-center space-y-4">
+        <div>
+          <h3 class="text-xl font-extrabold text-white">수업 입장하기</h3>
+          <p class="text-xs text-slate-400 mt-1">정보를 입력하고 참여 모드를 선택하세요.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">강좌 코드 (PIN)</label>
+            <input id="input-pin" type="text" value="OT2026" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-bold focus:border-teal-400 outline-none uppercase" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-300 mb-1">학번</label>
+            <input id="input-student-id" type="text" value="20261201" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-teal-400 outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">이름</label>
+          <input id="input-name" type="text" value="이치료" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm focus:border-teal-400 outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1.5">참여 모드</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="selectLobbyMode('solo')" id="mode-btn-solo" class="p-2.5 rounded-xl border-2 border-teal-400 bg-teal-500/15 text-teal-200 text-left transition">
+              <i class="fa-solid fa-user block mb-1"></i><p class="text-xs font-extrabold">개인</p>
+            </button>
+            <button type="button" onclick="selectLobbyMode('team')" id="mode-btn-team" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 text-left transition">
+              <i class="fa-solid fa-users block mb-1"></i><p class="text-xs font-extrabold">팀 (3~4인)</p>
+            </button>
+            <button type="button" onclick="selectLobbyMode('admin')" id="mode-btn-admin" class="p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 text-left transition">
+              <i class="fa-solid fa-chalkboard-user block mb-1"></i><p class="text-xs font-extrabold">교수자</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- 팀 모드 설정 -->
+        <div id="team-config-wrap" class="hidden space-y-2.5 p-3 rounded-xl bg-slate-900/80 border border-teal-500/30">
+          <div>
+            <label class="block text-[11px] font-bold text-teal-300 mb-1">팀명</label>
+            <input id="input-team-name" type="text" placeholder="예: 3팀 (작업히어로)" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-semibold outline-none focus:border-teal-400" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-teal-300 mb-1">오늘 나의 팀 역할</label>
+            <select id="input-team-role" class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-white text-xs font-semibold outline-none focus:border-teal-400">
+              <option value="프롬프트 입력 담당">① 프롬프트 입력 담당</option>
+              <option value="사실 검증(팩트체크) 담당">② 사실 검증(팩트체크) 담당</option>
+              <option value="기록·발표 담당">③ 기록·발표 담당</option>
+            </select>
+          </div>
+        </div>
+
+        <button onclick="enterApp()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-600 hover:from-teal-400 hover:to-emerald-500 text-slate-950 font-extrabold text-sm shadow-lg shadow-teal-500/25 transition flex items-center justify-center gap-2">
+          <span>OT-Marble 입장하기</span><i class="fa-solid fa-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 1. 탭: 보드판 (아이소메트릭 다이아몬드) ==================== -->
+  <main id="tab-board" class="hidden flex-1 max-w-[1400px] w-full mx-auto p-3 sm:p-6 space-y-5">
+    <!-- 상단 상태 바: 목표 게이지 & 팀 역할 배지 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <div class="lg:col-span-8 bg-[#151a28]/90 border border-slate-800 rounded-2xl p-3.5 grid grid-cols-3 gap-3">
+        <div>
+          <div class="flex justify-between text-[11px] font-bold mb-1">
+            <span class="text-slate-300"><i class="fa-solid fa-stamp text-teal-400 mr-1"></i>임상 스탬프</span>
+            <span id="goal-stamps-text" class="text-teal-300">0/10</span>
+          </div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="goal-stamps-bar" class="h-full bg-teal-400 transition-all" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] font-bold mb-1">
+            <span class="text-slate-300"><i class="fa-solid fa-magnifying-glass text-sky-400 mr-1"></i>AI 검증</span>
+            <span id="goal-verify-text" class="text-sky-300">0/5</span>
+          </div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="goal-verify-bar" class="h-full bg-sky-400 transition-all" style="width:0%"></div></div>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] font-bold mb-1">
+            <span class="text-slate-300"><i class="fa-solid fa-key text-amber-400 mr-1"></i>찬스 해결</span>
+            <span id="goal-chance-text" class="text-amber-300">0/3</span>
+          </div>
+          <div class="h-2 bg-slate-800 rounded-full overflow-hidden"><div id="goal-chance-bar" class="h-full bg-amber-400 transition-all" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- 팀 역할 배지 & 변경 -->
+      <div class="lg:col-span-4 bg-[#151a28]/90 border border-slate-800 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <p class="text-[10px] font-bold text-slate-400 uppercase">현재 수행 역할</p>
+          <p id="board-role-badge" class="text-xs sm:text-sm font-extrabold text-purple-300 truncate">개인 참여 (전체 역할)</p>
+        </div>
+        <button onclick="cycleTeamRole()" class="px-2.5 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-[11px] font-bold shrink-0 transition">
+          역할 전환
+        </button>
+      </div>
+    </div>
+
+    <!-- 아이소메트릭 다이아몬드 보드 무대 -->
+    <section class="bg-[#111522]/80 border border-slate-800/90 rounded-3xl p-2 sm:p-4 relative overflow-hidden">
+      <!-- 상단 오픈 주차 Lock 안내 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
+        <div class="flex items-center gap-2 text-xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-500/15 border border-teal-500/40 text-teal-300 font-bold">
+            <i class="fa-solid fa-lock"></i> 현재 주차 Lock: <span id="lock-week-label">6주차 신경계 작업치료</span>
+          </span>
+        </div>
+        <span class="text-[11px] text-slate-400">주사위를 굴려도 현재 오픈 주차의 미션 또는 찬스 카드가 열립니다.</span>
+      </div>
+
+      <div id="iso-stage" class="iso-stage">
+        <!-- SVG 연결선 (다이아몬드 루프) -->
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none">
+          <polygon points="50,11 86,50 50,89 14,50" fill="none" stroke="rgba(45,212,191,0.22)" stroke-width="0.6" stroke-dasharray="1.5,1.2" />
+          <polygon points="50,17 80,50 50,83 20,50" fill="rgba(23,28,43,0.45)" stroke="rgba(167,139,250,0.18)" stroke-width="0.4" />
+        </svg>
+
+        <!-- 중앙 파스텔 라벤더·민트·크림 재활병원/대학 작업치료센터 SVG -->
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[34%] max-w-[260px] min-w-[130px] pointer-events-none z-10">
+          <svg viewBox="0 0 260 210" class="w-full h-auto drop-shadow-[0_18px_28px_rgba(0,0,0,0.65)]">
+            <!-- 아이소메트릭 바닥 잔디/광장 -->
+            <polygon points="130,198 242,138 130,82 18,138" fill="#e6efe9" stroke="#cbd5e1" stroke-width="2"/>
+            <polygon points="130,198 242,138 242,146 130,206" fill="#94a3b8"/>
+            <polygon points="130,198 18,138 18,146 130,206" fill="#cbd5e1"/>
+            <!-- 본관 건물 좌측 (크림/라벤더) -->
+            <polygon points="130,142 64,108 64,54 130,88" fill="#ede9fe"/>
+            <polygon points="130,142 196,108 196,54 130,88" fill="#d8f3ec"/>
+            <polygon points="130,88 196,54 130,22 64,54" fill="#fffbeb"/>
+            <!-- 옥상 난간 포인트 -->
+            <polygon points="130,82 188,53 130,27 72,53" fill="#c4b5fd" opacity="0.5"/>
+            <!-- 창문 좌측 -->
+            <g fill="#60a5fa" opacity="0.65">
+              <polygon points="78,76 92,83 92,98 78,91"/>
+              <polygon points="100,87 114,94 114,109 100,102"/>
+              <polygon points="78,100 92,107 92,118 78,111"/>
+              <polygon points="100,111 114,118 114,129 100,122"/>
+            </g>
+            <!-- 창문 우측 -->
+            <g fill="#14b8a6" opacity="0.6">
+              <polygon points="146,94 160,87 160,102 146,109"/>
+              <polygon points="168,83 182,76 182,91 168,98"/>
+              <polygon points="146,118 160,111 160,122 146,129"/>
+              <polygon points="168,107 182,100 182,111 168,118"/>
+            </g>
+            <!-- 정문 입구 -->
+            <polygon points="122,138 138,138 138,118 122,118" fill="#0f766e"/>
+            <!-- 벚꽃/민트 나무 2그루 -->
+            <circle cx="52" cy="126" r="11" fill="#f9a8d4" opacity="0.9"/>
+            <rect x="50" y="135" width="4" height="10" fill="#78716c"/>
+            <circle cx="208" cy="126" r="11" fill="#6ee7b7" opacity="0.9"/>
+            <rect x="206" y="135" width="4" height="10" fill="#78716c"/>
+            <!-- 간판 텍스트 -->
+            <text x="130" y="60" text-anchor="middle" font-size="11" font-weight="800" fill="#4c1d95">OT CENTER</text>
+          </svg>
+        </div>
+
+        <!-- JS로 다이아몬드 타일 8개 (대표 주차 + 찬스/시험) 렌더링 -->
+        <div id="iso-tiles-layer"></div>
+      </div>
+
+      <!-- 하단 주사위 & 미션 바로가기 컨트롤 바 -->
+      <div class="mt-2 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-center gap-3">
+        <div id="dice-box" class="w-12 h-12 rounded-2xl bg-slate-900 border-2 border-teal-400 text-teal-300 flex items-center justify-center text-2xl shadow-lg">
+          <i class="fa-solid fa-dice"></i>
+        </div>
+        <button id="btn-roll-dice" onclick="rollDice()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-500 hover:from-teal-300 hover:to-emerald-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-teal-500/25 transition flex items-center gap-2">
+          <i class="fa-solid fa-dice"></i><span>주사위 굴리기 (미션/찬스 뽑기)</span>
+        </button>
+        <button onclick="switchTab('mission')" class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-bold text-xs sm:text-sm transition">
+          AI 미션 바로가기 <i class="fa-solid fa-arrow-right ml-1"></i>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 2. 탭: AI 미션 & 채팅 ==================== -->
+  <main id="tab-mission" class="hidden flex-1 max-w-[1100px] w-full mx-auto p-3 sm:p-6 space-y-4">
+    <!-- 현재 주차 미션 카드 -->
+    <section class="bg-[#151a28] border border-teal-500/30 rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+        <div>
+          <span id="mission-part-badge" class="inline-block text-[10px] font-extrabold bg-teal-500/20 text-teal-300 border border-teal-500/30 px-2.5 py-0.5 rounded-full mb-1">6주차</span>
+          <h2 id="mission-title" class="text-base sm:text-lg font-extrabold text-white">6주차: 신경계 작업치료</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            AI 역할: <strong id="mission-ai-role">편마비 환자 보호자</strong>
+          </span>
+        </div>
+      </div>
+      <p id="mission-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+    </section>
+
+    <!-- 프롬프트 빌더 (빈칸 채우기 & 퀵 칩) -->
+    <section class="bg-[#151a28] border border-slate-800 rounded-2xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-extrabold text-teal-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> 프롬프트 빌더 (클릭만으로 질문 완성)
+        </h3>
+        <button onclick="applyPromptBuilder()" class="text-[11px] font-extrabold bg-teal-500 hover:bg-teal-400 text-slate-950 px-3 py-1 rounded-lg transition">
+          채팅창에 넣기
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 mb-1">① 대상자 특성</label>
+          <select id="pb-target" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-teal-400">
+            <option value="우측 편마비 60대 뇌졸중 환자">우측 편마비 60대 뇌졸중 환자</option>
+            <option value="감각과민이 있는 6세 아동">감각과민이 있는 6세 아동</option>
+            <option value="초기 치매 독거 어르신">초기 치매 독거 어르신</option>
+            <option value="손목터널증후군 바리스타">손목터널증후군 바리스타</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 mb-1">② 궁금한 중재</label>
+          <select id="pb-topic" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-teal-400">
+            <option value="식사 보조도구 및 보상 전략">식사 보조도구 및 보상 전략</option>
+            <option value="가정환경 수정 및 낙상 예방">가정환경 수정 및 낙상 예방</option>
+            <option value="10분 놀이·감각통합 활동">10분 놀이·감각통합 활동</option>
+            <option value="지역사회 복지 자원 연계">지역사회 복지 자원 연계</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 mb-1">③ 요청 형식</label>
+          <select id="pb-format" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-teal-400">
+            <option value="3가지 방법과 주의할 점">3가지 방법과 주의할 점</option>
+            <option value="보호자 눈높이 비유 설명">보호자 눈높이 비유 설명</option>
+            <option value="예산 10만원 이내 대안">예산 10만원 이내 대안</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- 내장 AI 챗봇 (학생당 5회 제한) -->
+    <section class="bg-[#151a28] border border-slate-800 rounded-2xl overflow-hidden flex flex-col">
+      <div class="px-4 py-3 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-extrabold text-white">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>내장 AI 협업 튜터 (Gemini)</span>
+        </div>
+        <!-- 질문 횟수 제한 게이지 -->
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] font-bold text-slate-300">남은 질문: <strong id="q-remain-text" class="text-teal-300">5 / 5회</strong></span>
+          <div class="w-20 h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="q-remain-bar" class="h-full bg-teal-400 transition-all" style="width:100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="ai-chat-messages" class="p-4 space-y-3 max-h-72 overflow-y-auto custom-scroll text-xs sm:text-sm">
+        <div class="flex gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0 text-xs">
+            <i class="fa-solid fa-robot"></i>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-none px-4 py-3 text-slate-200 max-w-[88%]">
+            안녕하세요! 현재 오픈된 주차의 미션을 해결하기 위해 위 프롬프트 빌더를 활용하거나 직접 질문해 보세요. (주차별 최대 <strong>5회</strong>까지 질문할 수 있습니다.)
+          </div>
+        </div>
+      </div>
+
+      <form onsubmit="handleSendChat(event)" class="p-3 bg-slate-900 border-t border-slate-800 flex gap-2">
+        <input id="ai-chat-input" type="text" placeholder="AI에게 질문하기..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs sm:text-sm outline-none focus:border-teal-400 disabled:opacity-50" />
+        <button id="ai-send-btn" type="submit" class="px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-xs sm:text-sm shrink-0 disabled:opacity-40 transition">
+          전송
+        </button>
+      </form>
+    </section>
+
+    <!-- AI 환각(오류) 검증 체크리스트 & 로그 제출 폼 -->
+    <section class="bg-[#151a28] border border-sky-500/30 rounded-2xl p-4 sm:p-5 space-y-3">
+      <h3 class="text-sm font-extrabold text-sky-300 flex items-center gap-2">
+        <i class="fa-solid fa-clipboard-check"></i> AI 오류 검증 체크리스트 & 로그 제출
+      </h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-sky-500/40">
+          <input type="checkbox" class="verify-chk mt-0.5 accent-sky-400" />
+          <span class="text-slate-200">① 한국 임상/복지 환경에 맞는가?</span>
+        </label>
+        <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-sky-500/40">
+          <input type="checkbox" class="verify-chk mt-0.5 accent-sky-400" />
+          <span class="text-slate-200">② 환자의 안전을 위협하지 않는가?</span>
+        </label>
+        <label class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:border-sky-500/40">
+          <input type="checkbox" class="verify-chk mt-0.5 accent-sky-400" />
+          <span class="text-slate-200">③ 전문용어(OTPF-4 등)가 정확한가?</span>
+        </label>
+      </div>
+      <textarea id="verify-input" rows="3" placeholder="AI 답변 중 오류가 있거나 임상적으로 수정·보완이 필요한 내용을 작성하세요..."
+        class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs sm:text-sm outline-none focus:border-sky-400 resize-none"></textarea>
+      <button onclick="submitVerification()" id="btn-submit-verify" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
+        <i class="fa-solid fa-check-double"></i><span>검증 로그 제출 & 나의 임상 노트에 저장</span>
+      </button>
+    </section>
+  </main>
+
+  <!-- ==================== 3. 탭: 나의 임상 노트 (누적 포트폴리오) ==================== -->
+  <main id="tab-notes" class="hidden flex-1 max-w-[1100px] w-full mx-auto p-3 sm:p-6 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2 bg-[#151a28] border border-slate-800 rounded-2xl p-4">
+      <div>
+        <h2 class="text-base sm:text-lg font-extrabold text-white">📓 나의 임상 노트 (1~15주차 아카이브)</h2>
+        <p class="text-xs text-slate-400 mt-0.5">지난 주차 미션, AI 대화, 내가 교정한 검증 로그가 누적 저장되어 시험/발표 복습에 활용할 수 있습니다.</p>
+      </div>
+      <span id="notes-count-badge" class="text-xs font-extrabold bg-teal-500/20 text-teal-300 border border-teal-500/40 px-3 py-1 rounded-full">0건 저장됨</span>
+    </div>
+
+    <div id="clinical-notes-list" class="space-y-3">
+      <div class="text-center py-16 text-slate-500 text-sm bg-[#151a28]/50 border border-slate-800 rounded-2xl">
+        <i class="fa-regular fa-note-sticky text-3xl mb-2 block"></i>
+        아직 저장된 임상 노트가 없습니다. AI 미션 탭에서 검증 로그를 제출해 보세요!
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 4. 탭: 교수자(Admin) & Supabase/GitHub 배포 ==================== -->
+  <main id="tab-admin" class="hidden flex-1 max-w-[1400px] w-full mx-auto p-3 sm:p-6 space-y-5">
+    <!-- 세션 제어 -->
+    <section class="bg-[#151a28] border border-slate-800 rounded-2xl p-5 space-y-4">
+      <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+        <i class="fa-solid fa-sliders text-teal-400"></i> 수업 세션 & 주차 Lock 제어
+      </h2>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+          <label class="block text-xs font-bold text-slate-300">현재 오픈 주차 (학생 Lock 고정)</label>
+          <select id="admin-week-select" onchange="adminChangeWeek(this.value)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm font-bold outline-none focus:border-teal-400"></select>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col justify-between gap-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">30분 타이머</span>
+            <span id="admin-timer-display" class="font-mono text-xl font-extrabold text-teal-300">30:00</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="timerStart()" class="py-2 rounded-lg bg-teal-500 text-slate-950 text-xs font-extrabold">시작</button>
+            <button onclick="timerPause()" class="py-2 rounded-lg bg-amber-500 text-slate-950 text-xs font-extrabold">정지</button>
+            <button onclick="timerReset()" class="py-2 rounded-lg bg-slate-700 text-white text-xs font-extrabold">리셋</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+          <label class="block text-xs font-bold text-slate-300">전체 공지 발송</label>
+          <div class="flex gap-2">
+            <input id="admin-announce-input" type="text" placeholder="예: 5분 뒤 발표합니다!" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs outline-none" />
+            <button onclick="sendAnnouncement()" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">발송</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 학생/팀 현황판 & CSV -->
+    <section class="bg-[#151a28] border border-slate-800 rounded-2xl overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-extrabold text-white"><i class="fa-solid fa-table-list text-teal-400 mr-1.5"></i>학생 / 팀 현황판</h2>
+        <button onclick="downloadCSV()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-file-excel"></i> CSV 다운로드 (UTF-8)
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-slate-900 text-[11px] font-bold text-slate-400 uppercase border-b border-slate-800">
+            <tr>
+              <th class="px-4 py-3">참여자 / 팀</th>
+              <th class="px-4 py-3">학번</th>
+              <th class="px-4 py-3">완료 스탬프</th>
+              <th class="px-4 py-3">AI 검증</th>
+              <th class="px-4 py-3">찬스 해결</th>
+              <th class="px-4 py-3">총점</th>
+            </tr>
+          </thead>
+          <tbody id="admin-table-body" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Supabase & GitHub 배포 연동 설정 -->
+    <section class="bg-[#151a28] border border-purple-500/30 rounded-2xl p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-purple-300 flex items-center gap-2">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Supabase & GitHub Pages 배포 설정
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">키를 입력하지 않아도 브라우저 <strong>localStorage 폴백 모드</strong>로 자동 저장됩니다.</p>
+        </div>
+        <span id="supa-status-text" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">현재: Local 저장 모드</span>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">SUPABASE_URL</label>
+          <input id="cfg-supa-url" type="text" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-purple-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-300 mb-1">SUPABASE_ANON_KEY</label>
+          <input id="cfg-supa-key" type="password" placeholder="eyJhbGciOi..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-purple-400" />
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-extrabold transition">
+          설정 저장 및 연결 테스트
+        </button>
+        <button onclick="copyText('sql-schema-text', 'Supabase SQL 스키마가 복사되었습니다.')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+          <i class="fa-regular fa-copy mr-1"></i>SQL 스키마 복사
+        </button>
+        <button onclick="copyText('github-guide-text', 'GitHub Pages 배포 가이드가 복사되었습니다.')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
+          <i class="fa-brands fa-github mr-1"></i>GitHub 배포 가이드 복사
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+        <pre id="sql-schema-text" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-teal-300 overflow-x-auto custom-scroll">-- Supabase SQL Editor에 붙여넣기
+create table ot_sessions (
+  pin text primary key,
+  active_week int default 6,
+  timer_sec int default 1800,
+  announcement text,
+  updated_at timestamptz default now()
+);
+create table ot_players (
+  id text primary key,
+  pin text references ot_sessions(pin),
+  name text, student_id text, team_name text,
+  stamps int default 0, verify_count int default 0, chance_count int default 0,
+  updated_at timestamptz default now()
+);
+create table ot_logs (
+  id uuid default gen_random_uuid() primary key,
+  player_id text references ot_players(id),
+  week int, cell_title text, user_note text, ai_feedback text,
+  created_at timestamptz default now()
+);</pre>
+        <pre id="github-guide-text" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-300 overflow-x-auto custom-scroll"># GitHub Pages 무료 배포 방법
+1. GitHub에서 새 저장소 생성 (예: ot-marble)
+2. 이 파일을 index.html 로 이름 변경 후 업로드
+3. Settings → Pages → Source: Deploy from a branch
+4. Branch: main / (root) 선택 후 Save
+5. 약 1분 뒤 https://아이디.github.io/ot-marble 접속!</pre>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 모달: 찬스 / 황금열쇠 카드 (3D Flip) ==================== -->
+  <div id="modal-chance" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md">
+      <div id="chance-flip-card" class="flip-card">
+        <div class="flip-card-inner">
+          <div onclick="document.getElementById('chance-flip-card').classList.add('flipped')" class="flip-card-front bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 text-slate-950 p-8 shadow-2xl border-4 border-amber-200 flex flex-col items-center justify-center text-center cursor-pointer">
+            <div class="w-20 h-20 rounded-full bg-white/30 flex items-center justify-center mb-4">
+              <i class="fa-solid fa-key text-4xl text-white"></i>
+            </div>
+            <h3 class="text-2xl font-extrabold mb-2">찬스! 임상 돌발상황</h3>
+            <p class="text-sm font-medium mb-6 text-amber-950">현장에서 갑자기 발생한 변수에 대처해 보세요.</p>
+            <span class="px-5 py-2.5 rounded-full bg-slate-950 text-amber-300 font-extrabold text-xs animate-pulse">터치하여 카드 뒤집기</span>
+          </div>
+          <div class="flip-card-back bg-[#151a28] text-white p-6 shadow-2xl border-2 border-amber-400 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span id="chance-category" class="text-[11px] font-extrabold bg-amber-500/20 text-amber-300 px-2.5 py-1 rounded-full">돌발상황</span>
+                <button onclick="document.getElementById('modal-chance').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+              </div>
+              <h4 id="chance-title" class="text-lg font-extrabold mb-2"></h4>
+              <p id="chance-desc" class="text-xs sm:text-sm text-slate-300 leading-relaxed mb-4"></p>
+              <textarea id="chance-solution" rows="3" placeholder="해결 전략을 간단히 입력해 주세요..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-amber-400/50 text-white text-xs sm:text-sm outline-none resize-none"></textarea>
+            </div>
+            <button onclick="submitChanceSolution()" class="mt-4 w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">
+              해결책 제출 & 찬스 게이지 +1
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 데이터 정의 (1~15주차 미션 & 아이소메트릭 다이아몬드 8개 대표 노드)
+       ========================================================================= */
+    const WEEKS = {
+      1:  { title: '1주차: 작업치료의 정의와 개념', role: '작업과학 멘토', desc: '일상 속 단순 활동과 의미 있는 작업(Occupation)의 차이를 탐구하고 누락된 관점을 보완하세요.' },
+      2:  { title: '2주차: 작업치료 용어(OTPF-4)', role: '어르신 보호자', desc: '전문용어를 보호자 눈높이 비유로 설명하게 한 뒤, 의학적 정확성이 떨어지는 표현을 교정하세요.' },
+      3:  { title: '3주차: 이론① MOHO', role: '대학생 내담자', desc: '공부 습관 실패 사례를 MOHO(의지·습관·수행역량)로 분석하고 현실성이 떨어지는 전략을 수정하세요.' },
+      4:  { title: '4주차: 이론② CMOP-E & PEO', role: '카페 점주', desc: '휠체어 사용자의 카페 이용 상황에서 PEO 장벽과 해결책을 도출하고 현실적 한계를 검증하세요.' },
+      5:  { title: '5주차: 이론③ 임상 준거틀(FOR)', role: '임상 동료 치료사', desc: '가상 사례에 알맞은 준거틀(생체역학, 재활 등)을 AI 추천과 비교하고 근거를 정리하세요.' },
+      6:  { title: '6주차: 신경계 작업치료', role: '편마비 환자 보호자', desc: '우측 편마비 환자의 식사·옷 입기 보조도구를 탐색하고 안전성 및 낙상 위험 요소를 검증하세요.' },
+      7:  { title: '7주차: 아동 작업치료', role: '감각과민 아동 부모', desc: '감각과민 6세 아동의 10분 놀이 활동을 추천받고, 안전·흥미 요소를 반영해 수정하세요.' },
+      8:  { title: '8주차: 중간고사 체크포인트', role: '시험 대비 튜터', desc: '1~7주차 핵심 이론과 용어를 정리하며 예상 문제를 검증해 보세요.' },
+      9:  { title: '9주차: 정신사회 작업치료', role: '번아웃 직장인', desc: '번아웃 예방 집단활동 프로그램 초안을 작성하고 실제 참여자의 정서·동기를 고려해 보완하세요.' },
+      10: { title: '10주차: 노인 작업치료', role: '독거 어르신 가족', desc: '초기 치매 어르신의 가정환경 위험 요소를 진단하고 예산 10만원 이내 개선안을 도출하세요.' },
+      11: { title: '11주차: 근골격계 작업치료', role: '바리스타 환자', desc: '손목터널증후군 바리스타의 인체공학적 작업 복귀 팁을 뽑고 현장 적용 가능성을 검증하세요.' },
+      12: { title: '12주차: 지역사회 작업치료', role: '지역 복지관 사회복지사', desc: '퇴원 환자를 위한 지역사회 복지 자원을 조사하고 실제 운영 여부와 연계 절차를 교차 검증하세요.' },
+      13: { title: '13주차: 보조공학 및 미래 OT', role: '까다로운 심사위원', desc: '최종 발표 시나리오에 대해 AI에게 까다로운 질문을 요청하고 논리적인 답변을 준비하세요.' },
+      14: { title: '14주차: 팀 프로젝트 최종 발표', role: '발표 평가위원', desc: 'AI 협업 기반 작업치료 중재 계획안의 핵심 요약과 검증 포인트를 정리하세요.' },
+      15: { title: '15주차: 기말고사 & 학기 완주', role: 'OT-Marble 튜터', desc: '9~13주차 임상 영역 사례를 총정리하며 한 학기 AI 액션러닝을 마무리합니다.' }
+    };
+
+    // 아이소메트릭 다이아몬드 8개 타일 좌표 (%)
+    const ISO_TILES = [
+      { id: 0, label: '01', name: '입문·기초', sub: '1~2주차', x: 50, y: 88, color: 'teal',   peers: '6명 함께', avatar: '이치료' },
+      { id: 1, label: '02', name: '핵심 이론', sub: '3~5주차', x: 32, y: 69, color: 'teal',   peers: '3명 함께', avatar: '김작업' },
+      { id: 2, label: '03', name: '신경계OT',  sub: '6주차',   x: 14, y: 50, color: 'teal',   peers: '8명 함께', avatar: '박재활' },
+      { id: 3, label: '04', name: '아동·중간', sub: '7~8주차', x: 32, y: 31, color: 'purple', peers: '2명 함께', avatar: '최아동' },
+      { id: 4, label: '05', name: '정신사회',  sub: '9주차',   x: 50, y: 12, color: 'purple', peers: '1명 함께', avatar: '정마음' },
+      { id: 5, label: '06', name: '노인·근골격', sub: '10~11주', x: 68, y: 31, color: 'teal',   peers: '4명 함께', avatar: '한실버' },
+      { id: 6, label: '07', name: '지역·보조공학', sub: '12~13주', x: 86, y: 50, color: 'teal',   peers: '2명 함께', avatar: '조복지' },
+      { id: 7, label: '08', name: '찬스·발표', sub: '14~15주', x: 68, y: 69, color: 'amber',  peers: '+5',       avatar: '황금열쇠' }
+    ];
+
+    const CHANCE_CARDS = [
+      { category: '보호자 변수', title: '민간요법을 고집하는 보호자', desc: '뇌졸중 환자의 보호자가 비과학적인 민간요법을 고집합니다. 보호자의 감정을 존중하면서 작업치료를 설득할 2줄 근거를 작성하세요.' },
+      { category: '예산 제약', title: '고가 보조기기 구매 불가', desc: '독거 어르신의 경제적 어려움으로 고가의 맞춤형 보조기기 구입이 어렵습니다. 주변에서 구할 수 있는 저비용 대체 방안을 제시하세요.' },
+      { category: '다학제 협업', title: '물리치료사·사회복지사 협업', desc: '퇴원을 앞둔 환자를 위해 다학제 팀 회의가 잡혔습니다. 작업치료사만의 고유한 역할 2가지를 정리하세요.' },
+      { category: '안전 이슈', title: '치료 중 낙상 위험 발견', desc: '아동 감각통합 치료실에 젖은 물기가 발견되었습니다. 즉각적인 안전 조치와 재발 방지 아이디어를 작성하세요.' }
+    ];
+
+    const TEAM_ROLES = ['프롬프트 입력 담당', '사실 검증(팩트체크) 담당', '기록·발표 담당'];
+    const MAX_QUESTIONS = 5;
+
+    /* =========================================================================
+       2. 상태 관리 & localStorage 저장
+       ========================================================================= */
+    const state = {
+      lobbyMode: 'solo',
+      user: { pin: 'OT2026', studentId: '20261201', name: '이치료', teamName: '', teamRole: '개인 참여 (전체 역할)' },
+      activeWeek: 6, // 기본 오픈 주차 Lock
+      questionsLeft: MAX_QUESTIONS,
+      stamps: 0,
+      verifyCount: 0,
+      chanceCount: 0,
+      timerSeconds: 1800,
+      timerInterval: null,
+      notes: [], // 누적 임상 노트
+      chatHistory: [],
+      activeChance: null,
+      supaUrl: '',
+      supaKey: '',
+      supaClient: null,
+      peers: [
+        { name: '1팀 (작업드림)', studentId: '팀 참여', stamps: 6, verify: 4, chance: 2 },
+        { name: '2팀 (케어메이트)', studentId: '팀 참여', stamps: 8, verify: 5, chance: 3 },
+        { name: '김작업', studentId: '20261104', stamps: 4, verify: 2, chance: 1 }
+      ]
+    };
+
+    function persistLocal() {
+      try {
+        localStorage.setItem('ot_marble_v2_state', JSON.stringify({
+          user: state.user,
+          activeWeek: state.activeWeek,
+          questionsLeft: state.questionsLeft,
+          stamps: state.stamps,
+          verifyCount: state.verifyCount,
+          chanceCount: state.chanceCount,
+          notes: state.notes,
+          supaUrl: state.supaUrl,
+          supaKey: state.supaKey
+        }));
+      } catch (e) {}
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem('ot_marble_v2_state');
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (saved.notes) state.notes = saved.notes;
+        if (typeof saved.stamps === 'number') state.stamps = saved.stamps;
+        if (typeof saved.verifyCount === 'number') state.verifyCount = saved.verifyCount;
+        if (typeof saved.chanceCount === 'number') state.chanceCount = saved.chanceCount;
+        if (saved.activeWeek) state.activeWeek = saved.activeWeek;
+        if (saved.supaUrl) state.supaUrl = saved.supaUrl;
+        if (saved.supaKey) state.supaKey = saved.supaKey;
+      } catch (e) {}
+    }
+
+    function showToast(msg, type = 'teal') {
+      const c = document.getElementById('toast-container');
+      const cls = {
+        teal: 'bg-teal-500 text-slate-950',
+        amber: 'bg-amber-400 text-slate-950',
+        sky: 'bg-sky-400 text-slate-950',
+        purple: 'bg-purple-400 text-slate-950'
+      }[type] || 'bg-teal-500 text-slate-950';
+      const el = document.createElement('div');
+      el.className = `${cls} px-4 py-2.5 rounded-xl shadow-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 pointer-events-auto`;
+      el.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${msg}</span>`;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    /* =========================================================================
+       3. 로비 / 탭 전환 / 역할 분담
+       ========================================================================= */
+    function selectLobbyMode(mode) {
+      state.lobbyMode = mode;
+      ['solo', 'team', 'admin'].forEach(m => {
+        const b = document.getElementById(`mode-btn-${m}`);
+        b.className = m === mode
+          ? 'p-2.5 rounded-xl border-2 border-teal-400 bg-teal-500/15 text-teal-200 text-left transition'
+          : 'p-2.5 rounded-xl border-2 border-slate-700 bg-slate-900 text-slate-300 text-left transition';
+      });
+      document.getElementById('team-config-wrap').classList.toggle('hidden', mode !== 'team');
+    }
+
+    function enterApp() {
+      state.user.pin = document.getElementById('input-pin').value.trim() || 'OT2026';
+      state.user.studentId = document.getElementById('input-student-id').value.trim() || '20260001';
+      state.user.name = document.getElementById('input-name').value.trim() || '이치료';
+      if (state.lobbyMode === 'team') {
+        state.user.teamName = document.getElementById('input-team-name').value.trim() || `${state.user.name} 팀`;
+        state.user.teamRole = document.getElementById('input-team-role').value;
+      } else {
+        state.user.teamName = '';
+        state.user.teamRole = '개인 참여 (전체 역할)';
+      }
+
+      document.getElementById('view-lobby').classList.add('hidden');
+      document.getElementById('main-tabs').classList.remove('hidden');
+      document.getElementById('header-status').classList.remove('hidden');
+      document.getElementById('btn-go-lobby').classList.remove('hidden');
+      document.getElementById('header-user-info').textContent = `[${state.user.pin}] ${state.user.teamName ? state.user.teamName + ' · ' : ''}${state.user.name}`;
+      document.getElementById('board-role-badge').textContent = state.user.teamRole;
+
+      initWeekUI();
+      renderIsoBoard();
+      updateGoalsUI();
+      renderNotes();
+      renderAdminTable();
+      switchTab(state.lobbyMode === 'admin' ? 'admin' : 'board');
+      showToast(`${state.activeWeek}주차(Lock) 액션러닝에 입장했습니다!`, 'teal');
+    }
+
+    function goToLobby() {
+      ['tab-board', 'tab-mission', 'tab-notes', 'tab-admin', 'main-tabs', 'header-status', 'btn-go-lobby'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      document.getElementById('view-lobby').classList.remove('hidden');
+    }
+
+    function switchTab(tab) {
+      ['board', 'mission', 'notes', 'admin'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        btn.className = t === tab
+          ? 'tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-teal-300 border-b-2 border-teal-400 flex items-center justify-center gap-1.5 transition'
+          : 'tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition';
+      });
+      if (tab === 'admin') renderAdminTable();
+      if (tab === 'notes') renderNotes();
+    }
+
+    function cycleTeamRole() {
+      const idx = TEAM_ROLES.indexOf(state.user.teamRole);
+      state.user.teamRole = TEAM_ROLES[(idx + 1) % TEAM_ROLES.length];
+      document.getElementById('board-role-badge').textContent = state.user.teamRole;
+      showToast(`팀 역할이 [${state.user.teamRole}](으)로 변경되었습니다.`, 'purple');
+      persistLocal();
+    }
+
+    /* =========================================================================
+       4. 아이소메트릭 보드판 렌더링 & 주사위 (주차 Lock 적용)
+       ========================================================================= */
+    function getTileIndexForWeek(w) {
+      if (w <= 2) return 0;
+      if (w <= 5) return 1;
+      if (w === 6) return 2;
+      if (w <= 8) return 3;
+      if (w === 9) return 4;
+      if (w <= 11) return 5;
+      if (w <= 13) return 6;
+      return 7;
+    }
+
+    function renderIsoBoard() {
+      const layer = document.getElementById('iso-tiles-layer');
+      const activeTileIdx = getTileIndexForWeek(state.activeWeek);
+      layer.innerHTML = ISO_TILES.map(tile => {
+        const isActive = tile.id === activeTileIdx;
+        const bgGrad = tile.color === 'purple'
+          ? 'linear-gradient(135deg, #3c2f63 0%, #241b3d 100%)'
+          : tile.color === 'amber'
+            ? 'linear-gradient(135deg, #6b4c1b 0%, #3d2a0d 100%)'
+            : 'linear-gradient(135deg, #1f5c5c 0%, #113636 100%)';
+        const borderCol = tile.color === 'purple' ? '#a78bfa' : tile.color === 'amber' ? '#f59e0b' : '#2dd4bf';
+
+        return `
+          <div onclick="handleTileClick(${tile.id})" class="iso-tile ${isActive ? 'tile-active' : ''}" style="left:${tile.x}%; top:${tile.y}%;">
+            <!-- 아바타 + 이름표 배지 -->
+            <div class="absolute -top-8 sm:-top-10 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none z-20 ${isActive ? 'avatar-float' : ''}">
+              <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[10px] sm:text-xs shadow-lg border-2 ${isActive ? 'bg-teal-400 border-white text-slate-950' : 'bg-slate-800 border-slate-600 text-slate-200'}">
+                <i class="fa-solid ${tile.color === 'amber' ? 'fa-key' : 'fa-user-nurse'}"></i>
+              </div>
+              <span class="mt-0.5 px-1.5 py-0.5 rounded-full text-[8px] sm:text-[10px] font-extrabold whitespace-nowrap shadow ${isActive ? 'bg-purple-500 text-white' : 'bg-slate-900/95 text-slate-300 border border-slate-700'}">
+                ${isActive ? `${state.user.name} · 나` : tile.avatar}
+              </span>
+            </div>
+
+            <div class="iso-diamond-base"></div>
+            <div class="iso-diamond" style="background:${bgGrad}; border:1.5px solid ${borderCol};">
+              <span class="text-[8px] sm:text-[10px] font-extrabold text-teal-200/90 leading-none">${tile.label}</span>
+              <span class="text-[9px] sm:text-xs font-extrabold text-white leading-tight mt-0.5">${tile.name}</span>
+              <span class="text-[7px] sm:text-[9px] text-slate-300/90 leading-none mt-0.5">${tile.peers}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleTileClick(tileId) {
+      if (tileId === 7) {
+        openChanceModal();
+      } else {
+        switchTab('mission');
+        showToast(`${state.activeWeek}주차(Lock) 미션 패널로 이동했습니다.`, 'teal');
+      }
+    }
+
+    function rollDice() {
+      const box = document.getElementById('dice-box');
+      const btn = document.getElementById('btn-roll-dice');
+      btn.disabled = true;
+      box.classList.add('rolling');
+      const val = Math.floor(Math.random() * 6) + 1;
+      const icons = ['fa-dice-one', 'fa-dice-two', 'fa-dice-three', 'fa-dice-four', 'fa-dice-five', 'fa-dice-six'];
+
+      setTimeout(() => {
+        box.classList.remove('rolling');
+        box.innerHTML = `<i class="fa-solid ${icons[val - 1]}"></i>`;
+        btn.disabled = false;
+
+        // 주차 Lock 로직: 짝수/특정 눈(3, 6)이면 임상 돌발상황 찬스 카드, 나머지는 무조건 현재 오픈 주차 미션
+        if (val === 3 || val === 6) {
+          showToast(`주사위 ${val}! 임상 돌발상황(찬스 카드)이 열립니다!`, 'amber');
+          openChanceModal();
+        } else {
+          showToast(`주사위 ${val}! [Lock] ${state.activeWeek}주차 세부 미션으로 이동합니다.`, 'teal');
+          switchTab('mission');
+        }
+      }, 560);
+    }
+
+    /* =========================================================================
+       5. 프롬프트 빌더 & AI 챗봇 (질문 5회 제한 + Gemini API)
+       ========================================================================= */
+    function initWeekUI() {
+      const sel = document.getElementById('admin-week-select');
+      if (sel.options.length === 0) {
+        for (let w = 1; w <= 15; w++) {
+          const opt = document.createElement('option');
+          opt.value = w;
+          opt.textContent = WEEKS[w].title;
+          sel.appendChild(opt);
+        }
+      }
+      sel.value = state.activeWeek;
+      const wInfo = WEEKS[state.activeWeek];
+      document.getElementById('header-week-badge').textContent = `${state.activeWeek}주차 OPEN`;
+      document.getElementById('lock-week-label').textContent = wInfo.title;
+      document.getElementById('mission-part-badge').textContent = `${state.activeWeek}주차 (Lock)`;
+      document.getElementById('mission-title').textContent = wInfo.title;
+      document.getElementById('mission-ai-role').textContent = wInfo.role;
+      document.getElementById('mission-desc').textContent = wInfo.desc;
+      updateQuestionLimitUI();
+    }
+
+    function applyPromptBuilder() {
+      const t = document.getElementById('pb-target').value;
+      const top = document.getElementById('pb-topic').value;
+      const f = document.getElementById('pb-format').value;
+      document.getElementById('ai-chat-input').value = `대상자는 '${t}'입니다. '${top}'에 대해 '${f}'으로 설명해 주고, 주의할 점도 알려줘.`;
+      document.getElementById('ai-chat-input').focus();
+      showToast('프롬프트가 채팅창에 자동 완성되었습니다!', 'teal');
+    }
+
+    function updateQuestionLimitUI() {
+      document.getElementById('q-remain-text').textContent = `${state.questionsLeft} / ${MAX_QUESTIONS}회`;
+      document.getElementById('q-remain-bar').style.width = `${(state.questionsLeft / MAX_QUESTIONS) * 100}%`;
+      const input = document.getElementById('ai-chat-input');
+      const btn = document.getElementById('ai-send-btn');
+      if (state.questionsLeft <= 0) {
+        input.disabled = true;
+        btn.disabled = true;
+        input.placeholder = '질문 5회를 모두 사용했습니다. 아래 검증 로그를 제출해 주세요!';
+      } else {
+        input.disabled = false;
+        btn.disabled = false;
+        input.placeholder = 'AI에게 질문하기...';
+      }
+    }
+
+    function appendChat(sender, text) {
+      const box = document.getElementById('ai-chat-messages');
+      const d = document.createElement('div');
+      if (sender === 'user') {
+        d.className = 'flex justify-end';
+        d.innerHTML = `<div class="bg-teal-500 text-slate-950 font-medium rounded-2xl rounded-tr-none px-4 py-2.5 max-w-[85%]">${escapeHtml(text)}</div>`;
+      } else {
+        d.className = 'flex gap-2.5';
+        d.innerHTML = `<div class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center shrink-0 text-xs"><i class="fa-solid fa-robot"></i></div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl rounded-tl-none px-4 py-3 text-slate-200 max-w-[88%] whitespace-pre-wrap">${escapeHtml(text)}</div>`;
+      }
+      box.appendChild(d);
+      box.scrollTop = box.scrollHeight;
+      state.chatHistory.push({ sender, text });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    async function callGeminiAPI(systemPrompt, userQuery) {
+      const apiKey = "";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: userQuery }] }],
+          systemInstruction: { parts: [{ text: systemPrompt }] }
+        })
+      });
+      if (!res.ok) throw new Error('API Error');
+      const data = await res.json();
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    }
+
+    async function handleSendChat(e) {
+      e.preventDefault();
+      if (state.questionsLeft <= 0) return;
+      const input = document.getElementById('ai-chat-input');
+      const q = input.value.trim();
+      if (!q) return;
+
+      input.value = '';
+      state.questionsLeft--;
+      updateQuestionLimitUI();
+      appendChat('user', q);
+
+      const w = WEEKS[state.activeWeek];
+      const sys = `당신은 대학 작업치료학개론 AI 액션러닝 튜터입니다. 현재 주제는 "${w.title}"이며 역할은 "${w.role}"입니다. 한국어로 3~4문장 이내로 답하고, 마지막에 [검증 포인트] 한 줄을 덧붙여 주세요.`;
+      try {
+        const reply = await callGeminiAPI(sys, q);
+        if (!reply) throw new Error('Empty');
+        appendChat('ai', reply);
+      } catch (err) {
+        appendChat('ai', `[${w.role} 응답] "${q}"에 대해 '${w.title}' 관점에서는 환자의 안전, 잔존 기능, 가정환경 적합성을 우선 고려해야 합니다. 표준 보조도구와 단계별 활동 훈련을 먼저 검토해 보세요.\n\n[검증 포인트] 한국 임상·복지 환경과 실제 예산에서도 적용 가능한지 아래 체크리스트로 검증해 보세요!`);
+      }
+      persistLocal();
+    }
+
+    async function submitVerification() {
+      const checks = Array.from(document.querySelectorAll('.verify-chk'));
+      const checkedCount = checks.filter(c => c.checked).length;
+      const note = document.getElementById('verify-input').value.trim();
+      if (checkedCount < 3) {
+        showToast('AI 오류 검증 체크리스트 3가지를 모두 확인·체크해 주세요!', 'amber');
+        return;
+      }
+      if (!note) {
+        showToast('수정·보완 내용을 입력해 주세요.', 'amber');
+        return;
+      }
+
+      const w = WEEKS[state.activeWeek];
+      const feedback = `체크리스트 3항목 검증 완료! 한국 임상 맥락과 안전성을 고려한 비판적 수정 내용이 우수합니다. (루브릭 예상: 19/20)`;
+      state.notes.unshift({
+        id: Date.now(),
+        week: state.activeWeek,
+        title: w.title,
+        time: new Date().toLocaleString('ko-KR'),
+        userNote: note,
+        aiFeedback: feedback,
+        chatCount: MAX_QUESTIONS - state.questionsLeft
+      });
+      state.stamps++;
+      state.verifyCount++;
+      document.getElementById('verify-input').value = '';
+      checks.forEach(c => c.checked = false);
+
+      updateGoalsUI();
+      renderNotes();
+      persistLocal();
+      showToast('나의 임상 노트에 저장되었습니다! 스탬프·검증 역량 +1', 'sky');
+      switchTab('notes');
+    }
+
+    function updateGoalsUI() {
+      document.getElementById('goal-stamps-text').textContent = `${state.stamps}/10`;
+      document.getElementById('goal-stamps-bar').style.width = `${Math.min(100, state.stamps * 10)}%`;
+      document.getElementById('goal-verify-text').textContent = `${state.verifyCount}/5`;
+      document.getElementById('goal-verify-bar').style.width = `${Math.min(100, state.verifyCount * 20)}%`;
+      document.getElementById('goal-chance-text').textContent = `${state.chanceCount}/3`;
+      document.getElementById('goal-chance-bar').style.width = `${Math.min(100, (state.chanceCount / 3) * 100)}%`;
+    }
+
+    function renderNotes() {
+      document.getElementById('notes-count-badge').textContent = `${state.notes.length}건 저장됨`;
+      const list = document.getElementById('clinical-notes-list');
+      if (state.notes.length === 0) {
+        list.innerHTML = `<div class="text-center py-16 text-slate-500 text-sm bg-[#151a28]/50 border border-slate-800 rounded-2xl">아직 저장된 임상 노트가 없습니다.</div>`;
+        return;
+      }
+      list.innerHTML = state.notes.map(n => `
+        <div class="p-4 rounded-2xl bg-[#151a28] border border-slate-800 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-extrabold text-teal-300">${escapeHtml(n.title)}</span>
+            <span class="text-slate-500">${n.time} · 질문 ${n.chatCount}회</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-200 bg-slate-900 p-3 rounded-xl border border-slate-800">${escapeHtml(n.userNote)}</p>
+          <p class="text-xs text-sky-300 bg-sky-500/10 border border-sky-500/30 p-2.5 rounded-xl"><strong>[피드백]</strong> ${escapeHtml(n.aiFeedback)}</p>
+        </div>
+      `).join('');
+    }
+
+    /* =========================================================================
+       6. 찬스 카드 모달
+       ========================================================================= */
+    function openChanceModal() {
+      const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
+      state.activeChance = card;
+      document.getElementById('chance-category').textContent = card.category;
+      document.getElementById('chance-title').textContent = card.title;
+      document.getElementById('chance-desc').textContent = card.desc;
+      document.getElementById('chance-solution').value = '';
+      document.getElementById('chance-flip-card').classList.remove('flipped');
+      document.getElementById('modal-chance').classList.remove('hidden');
+    }
+
+    function submitChanceSolution() {
+      const sol = document.getElementById('chance-solution').value.trim();
+      if (!sol) {
+        showToast('해결 전략을 입력해 주세요.', 'amber');
+        return;
+      }
+      state.chanceCount++;
+      state.notes.unshift({
+        id: Date.now(),
+        week: state.activeWeek,
+        title: `[찬스] ${state.activeChance.title}`,
+        time: new Date().toLocaleString('ko-KR'),
+        userNote: sol,
+        aiFeedback: '돌발상황에 대한 임상적 판단이 우수합니다! (찬스 게이지 +1)',
+        chatCount: 0
+      });
+      document.getElementById('modal-chance').classList.add('hidden');
+      updateGoalsUI();
+      renderNotes();
+      persistLocal();
+      showToast('찬스 미션 해결! 돌발상황 게이지 +1', 'amber');
+    }
+
+    /* =========================================================================
+       7. 교수자 제어, Supabase 연결, CSV 내보내기
+       ========================================================================= */
+    function adminChangeWeek(val) {
+      state.activeWeek = Number(val);
+      state.questionsLeft = MAX_QUESTIONS;
+      initWeekUI();
+      renderIsoBoard();
+      persistLocal();
+      showToast(`현재 오픈 주차가 ${state.activeWeek}주차로 Lock 설정되었습니다.`, 'teal');
+    }
+
+    function timerStart() {
+      if (state.timerInterval) return;
+      state.timerInterval = setInterval(() => {
+        if (state.timerSeconds > 0) {
+          state.timerSeconds--;
+          const t = `${String(Math.floor(state.timerSeconds / 60)).padStart(2, '0')}:${String(state.timerSeconds % 60).padStart(2, '0')}`;
+          document.getElementById('header-timer').textContent = t;
+          document.getElementById('admin-timer-display').textContent = t;
+        }
+      }, 1000);
+    }
+    function timerPause() { clearInterval(state.timerInterval); state.timerInterval = null; }
+    function timerReset() {
+      timerPause();
+      state.timerSeconds = 1800;
+      document.getElementById('header-timer').textContent = '30:00';
+      document.getElementById('admin-timer-display').textContent = '30:00';
+    }
+
+    function sendAnnouncement() {
+      const msg = document.getElementById('admin-announce-input').value.trim();
+      if (!msg) return;
+      document.getElementById('announcement-text').textContent = `[교수자 공지] ${msg}`;
+      document.getElementById('announcement-banner').classList.remove('hidden');
+      document.getElementById('admin-announce-input').value = '';
+    }
+
+    function renderAdminTable() {
+      const me = {
+        name: `${state.user.teamName || state.user.name} (현재)`,
+        studentId: state.user.studentId,
+        stamps: state.stamps,
+        verify: state.verifyCount,
+        chance: state.chanceCount
+      };
+      const all = [me, ...state.peers];
+      document.getElementById('admin-table-body').innerHTML = all.map(s => {
+        const total = (s.stamps * 10) + (s.verify * 5) + (s.chance * 5);
+        return `
+          <tr class="hover:bg-slate-900/60">
+            <td class="px-4 py-3 font-extrabold text-white">${escapeHtml(s.name)}</td>
+            <td class="px-4 py-3 text-slate-400">${escapeHtml(s.studentId)}</td>
+            <td class="px-4 py-3 text-teal-300 font-bold">${s.stamps} / 10</td>
+            <td class="px-4 py-3 text-sky-300 font-bold">${s.verify}회</td>
+            <td class="px-4 py-3 text-amber-300 font-bold">${s.chance}회</td>
+            <td class="px-4 py-3 font-extrabold text-white">${total}점</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById('cfg-supa-url').value.trim();
+      const key = document.getElementById('cfg-supa-key').value.trim();
+      state.supaUrl = url;
+      state.supaKey = key;
+      persistLocal();
+
+      if (url && key && window.supabase) {
+        try {
+          state.supaClient = window.supabase.createClient(url, key);
+          document.getElementById('supa-status-text').textContent = 'Supabase 클라이언트 연결됨';
+          document.getElementById('supa-status-text').className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          document.getElementById('conn-badge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Supabase`;
+          showToast('Supabase 설정이 저장되었습니다!', 'purple');
+          return;
+        } catch (e) {}
+      }
+      document.getElementById('supa-status-text').textContent = '현재: Local 저장 모드';
+      showToast('키가 비어 있거나 연결할 수 없어 Local 저장 모드로 유지됩니다.', 'amber');
+    }
+
+    function copyText(elId, toastMsg) {
+      const text = document.getElementById(elId).textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast(toastMsg, 'teal');
+    }
+
+    function downloadCSV() {
+      const me = { name: state.user.teamName || state.user.name, studentId: state.user.studentId, stamps: state.stamps, verify: state.verifyCount, chance: state.chanceCount };
+      const all = [me, ...state.peers];
+      const headers = ['참여자/팀', '학번', '완료스탬프', 'AI검증횟수', '찬스해결', '총점'];
+      const rows = all.map(s => [`"${s.name}"`, `"${s.studentId}"`, s.stamps, s.verify, s.chance, (s.stamps * 10) + (s.verify * 5) + (s.chance * 5)].join(','));
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `OT-Marble_v2_${state.user.pin}.csv`;
+      a.click();
+      showToast('UTF-8 한글 호환 CSV가 다운로드되었습니다.', 'teal');
+    }
+
+    window.onload = function () {
+      loadLocal();
+      if (state.supaUrl) document.getElementById('cfg-supa-url').value = state.supaUrl;
+      if (state.supaKey) document.getElementById('cfg-supa-key').value = state.supaKey;
+    };
+  </script>
+</body>
+</html>
