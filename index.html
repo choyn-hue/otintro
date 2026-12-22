@@ -152,6 +152,19 @@
 </head>
 <body class="flex flex-col min-h-screen">
 
+
+  <div id="cloud-auth" style="position:fixed;inset:0;z-index:100;background:#101522;display:flex;align-items:center;justify-content:center;padding:20px">
+    <form id="cloud-form" style="width:min(100%,380px);background:#1b2335;padding:24px;border-radius:18px;display:grid;gap:12px">
+      <h2 style="font-size:24px;font-weight:800">학생 계정 로그인</h2>
+      <p>수업 기록을 계정별로 저장합니다. 실제 환자의 개인정보는 입력하지 마세요.</p>
+      <input id="cloud-email" type="email" required autocomplete="email" placeholder="이메일" style="background:#101522;padding:12px;border-radius:8px">
+      <input id="cloud-password" type="password" required minlength="8" autocomplete="current-password" placeholder="비밀번호 (8자 이상)" style="background:#101522;padding:12px;border-radius:8px">
+      <button type="submit" style="background:#2dd4bf;color:#102020;padding:12px;border-radius:8px;font-weight:800">로그인</button>
+      <button id="cloud-signup" type="button" style="border:1px solid #64748b;padding:10px;border-radius:8px">새 계정 만들기</button>
+      <p id="cloud-message" role="status" style="font-size:13px;color:#fbbf24"></p>
+    </form>
+  </div>
+
   <!-- ==================== 상단 글로벌 헤더 ==================== -->
   <header class="bg-[#0f1320]/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-40">
     <div class="max-w-[1400px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
@@ -181,6 +194,7 @@
 
       <!-- 우측 로비 버튼 -->
       <div class="flex items-center gap-2 shrink-0">
+        <button onclick="cloudLogout()" class="px-2 py-1 text-xs text-slate-300">로그아웃</button>
         <button id="btn-go-lobby" onclick="goToLobby()" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
           <i class="fa-solid fa-right-from-bracket sm:mr-1"></i><span class="hidden sm:inline">로비</span>
         </button>
@@ -622,70 +636,7 @@
       </div>
     </section>
 
-    <!-- Supabase & GitHub 배포 연동 설정 -->
-    <section class="bg-[#151a28] border border-purple-500/30 rounded-2xl p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 class="text-base font-extrabold text-purple-300 flex items-center gap-2">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Supabase & GitHub Pages 배포 설정
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5">키를 입력하지 않아도 브라우저 <strong>localStorage 폴백 모드</strong>로 자동 저장됩니다.</p>
-        </div>
-        <span id="supa-status-text" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300">현재: Local 저장 모드</span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <div>
-          <label class="block text-[11px] font-bold text-slate-300 mb-1">SUPABASE_URL</label>
-          <input id="cfg-supa-url" type="text" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-purple-400" />
-        </div>
-        <div>
-          <label class="block text-[11px] font-bold text-slate-300 mb-1">SUPABASE_ANON_KEY</label>
-          <input id="cfg-supa-key" type="password" placeholder="eyJhbGciOi..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-white text-xs outline-none focus:border-purple-400" />
-        </div>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <button onclick="saveSupabaseConfig()" class="px-4 py-2 rounded-xl bg-purple-500 hover:bg-purple-400 text-slate-950 text-xs font-extrabold transition">
-          설정 저장 및 연결 테스트
-        </button>
-        <button onclick="copyText('sql-schema-text', 'Supabase SQL 스키마가 복사되었습니다.')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
-          <i class="fa-regular fa-copy mr-1"></i>SQL 스키마 복사
-        </button>
-        <button onclick="copyText('github-guide-text', 'GitHub Pages 배포 가이드가 복사되었습니다.')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition">
-          <i class="fa-brands fa-github mr-1"></i>GitHub 배포 가이드 복사
-        </button>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
-        <pre id="sql-schema-text" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-teal-300 overflow-x-auto custom-scroll">-- Supabase SQL Editor에 붙여넣기
-create table ot_sessions (
-  pin text primary key,
-  active_week int default 6,
-  timer_sec int default 1800,
-  announcement text,
-  updated_at timestamptz default now()
-);
-create table ot_players (
-  id text primary key,
-  pin text references ot_sessions(pin),
-  name text, student_id text, team_name text,
-  stamps int default 0, verify_count int default 0, chance_count int default 0,
-  updated_at timestamptz default now()
-);
-create table ot_logs (
-  id uuid default gen_random_uuid() primary key,
-  player_id text references ot_players(id),
-  week int, cell_title text, user_note text, ai_feedback text,
-  created_at timestamptz default now()
-);</pre>
-        <pre id="github-guide-text" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-slate-300 overflow-x-auto custom-scroll"># GitHub Pages 무료 배포 방법
-1. GitHub에서 새 저장소 생성 (예: ot-marble)
-2. 이 파일을 index.html 로 이름 변경 후 업로드
-3. Settings → Pages → Source: Deploy from a branch
-4. Branch: main / (root) 선택 후 Save
-5. 약 1분 뒤 https://아이디.github.io/ot-marble 접속!</pre>
-      </div>
-    </section>
+    <section class="bg-slate-900 rounded-2xl p-4 text-sm text-teal-300">학생 기록은 Supabase에 저장됩니다. 교수자 권한은 계정의 서버 설정으로 관리합니다.</section>
   </main>
 
   <!-- ==================== 모달: 찬스 / 황금열쇠 카드 (3D Flip) ==================== -->
@@ -790,35 +741,68 @@ create table ot_logs (
       ]
     };
 
-    function persistLocal() {
-      try {
-        localStorage.setItem('ot_marble_v2_state', JSON.stringify({
-          user: state.user,
-          activeWeek: state.activeWeek,
-          questionsLeft: state.questionsLeft,
-          stamps: state.stamps,
-          verifyCount: state.verifyCount,
-          chanceCount: state.chanceCount,
-          notes: state.notes,
-          supaUrl: state.supaUrl,
-          supaKey: state.supaKey
-        }));
-      } catch (e) {}
+    const cloud = window.supabase?.createClient("https://namvlljlurglpmmfwytk.supabase.co", "sb_publishable_Ead3DKqs_rbe2wc7ZN03wg_XWKEqL6R");
+    let cloudUser = null, cloudReady = false, writeQueue = Promise.resolve();
+    const isInstructor = () => cloudUser?.app_metadata?.ot_instructor === true;
+    function cloudMessage(message) {
+      document.getElementById('cloud-message').textContent = message;
     }
-
-    function loadLocal() {
+    function persistLocal() {
+      if (!cloudReady || !cloudUser) return;
+      const uid = cloudUser.id;
+      const row = {user_id: uid, student_name: state.user.name, student_number: state.user.studentId,
+        progress: {user: {...state.user}, questionsLeft: state.questionsLeft, stamps: state.stamps,
+          verifyCount: state.verifyCount, chanceCount: state.chanceCount, notes: state.notes,
+          chatHistory: state.chatHistory}, updated_at: new Date().toISOString()};
+      writeQueue = writeQueue.then(async () => {
+        if (cloudUser?.id !== uid) return;
+        const {error} = await cloud.from('ot_student_records').upsert(row);
+        document.getElementById('conn-badge').textContent = error ? '저장 실패' : 'Supabase 저장됨';
+        if (error) showToast('저장에 실패했습니다. 연결을 확인해 주세요.', 'amber');
+      }).catch(() => { document.getElementById('conn-badge').textContent = '저장 실패'; });
+    }
+    async function startCloudSession(session) {
+      if (!session || cloudReady) return;
+      cloudUser = session.user;
+      const [{data: record, error}, {data: settings, error: settingsError}] = await Promise.all([
+        cloud.from('ot_student_records').select('progress,student_name,student_number').eq('user_id', cloudUser.id).maybeSingle(),
+        cloud.from('ot_course_settings').select('active_week').eq('id',1).single()
+      ]);
+      if (error || settingsError) { cloudMessage('기록을 불러오지 못했습니다. 다시 로그인해 주세요.'); cloudUser = null; return; }
+      const saved = record?.progress || {};
+      for (const k of ['questionsLeft','stamps','verifyCount','chanceCount','notes','chatHistory'])
+        if (saved[k] !== undefined) state[k] = saved[k];
+      state.activeWeek = settings.active_week;
+      const u = saved.user || {};
+      document.getElementById('input-name').value = record?.student_name || '';
+      document.getElementById('input-student-id').value = record?.student_number || '';
+      document.getElementById('input-team-name').value = u.teamName || '';
+      document.getElementById('input-team-role').value = u.teamRole || '프롬프트 입력 담당';
+      document.getElementById('mode-btn-admin').style.display = isInstructor() ? '' : 'none';
+      document.getElementById('nav-admin').style.display = isInstructor() ? '' : 'none';
+      document.getElementById('cloud-auth').style.display = 'none';
+      document.getElementById('conn-badge').textContent = 'Supabase 연결됨';
+      cloudReady = true;
+    }
+    async function cloudLogin(signup) {
+      if (!cloud) { cloudMessage('Supabase를 불러오지 못했습니다.'); return; }
+      const email = document.getElementById('cloud-email').value.trim();
+      const password = document.getElementById('cloud-password').value;
+      if (!email || password.length < 8) { cloudMessage('이메일과 8자 이상 비밀번호를 입력하세요.'); return; }
+      cloudMessage('연결 중…');
       try {
-        const raw = localStorage.getItem('ot_marble_v2_state');
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (saved.notes) state.notes = saved.notes;
-        if (typeof saved.stamps === 'number') state.stamps = saved.stamps;
-        if (typeof saved.verifyCount === 'number') state.verifyCount = saved.verifyCount;
-        if (typeof saved.chanceCount === 'number') state.chanceCount = saved.chanceCount;
-        if (saved.activeWeek) state.activeWeek = saved.activeWeek;
-        if (saved.supaUrl) state.supaUrl = saved.supaUrl;
-        if (saved.supaKey) state.supaKey = saved.supaKey;
-      } catch (e) {}
+        const {data, error} = signup
+          ? await cloud.auth.signUp({email,password,options:{emailRedirectTo:location.origin}})
+          : await cloud.auth.signInWithPassword({email,password});
+        if (error) { cloudMessage(error.message); return; }
+        if (data.session) await startCloudSession(data.session);
+        else cloudMessage('이메일의 확인 링크를 누른 뒤 로그인하세요.');
+      } catch (e) { cloudMessage('연결 오류가 발생했습니다.'); }
+    }
+    async function cloudLogout() {
+      await writeQueue;
+      if (cloud) await cloud.auth.signOut();
+      location.reload();
     }
 
     function showToast(msg, type = 'teal') {
@@ -851,6 +835,10 @@ create table ot_logs (
     }
 
     function enterApp() {
+      if (!cloudReady || (state.lobbyMode === 'admin' && !isInstructor())) return;
+      if (!document.getElementById('input-name').value.trim() || !document.getElementById('input-student-id').value.trim()) {
+        showToast('이름과 학번을 입력해 주세요.', 'amber'); return;
+      }
       state.user.pin = document.getElementById('input-pin').value.trim() || 'OT2026';
       state.user.studentId = document.getElementById('input-student-id').value.trim() || '20260001';
       state.user.name = document.getElementById('input-name').value.trim() || '이치료';
@@ -875,6 +863,7 @@ create table ot_logs (
       renderNotes();
       renderAdminTable();
       switchTab(state.lobbyMode === 'admin' ? 'admin' : 'board');
+      persistLocal();
       showToast(`${state.activeWeek}주차(Lock) 액션러닝에 입장했습니다!`, 'teal');
     }
 
@@ -886,6 +875,7 @@ create table ot_logs (
     }
 
     function switchTab(tab) {
+      if (tab === 'admin' && !isInstructor()) return;
       ['board', 'mission', 'notes', 'admin'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`nav-${t}`);
@@ -1200,7 +1190,10 @@ create table ot_logs (
     /* =========================================================================
        7. 교수자 제어, Supabase 연결, CSV 내보내기
        ========================================================================= */
-    function adminChangeWeek(val) {
+    async function adminChangeWeek(val) {
+      if (!isInstructor()) return;
+      const {error} = await cloud.from('ot_course_settings').update({active_week:Number(val)}).eq('id',1);
+      if (error) { showToast('주차 저장 실패', 'amber'); return; }
       state.activeWeek = Number(val);
       state.questionsLeft = MAX_QUESTIONS;
       initWeekUI();
@@ -1236,7 +1229,14 @@ create table ot_logs (
       document.getElementById('admin-announce-input').value = '';
     }
 
-    function renderAdminTable() {
+    async function renderAdminTable() {
+      if (!isInstructor() || !cloudReady) return;
+      const {data, error} = await cloud.from('ot_student_records').select('student_name,student_number,progress').order('updated_at', {ascending:false});
+      if (error) { showToast('학생 기록 조회 실패', 'amber'); return; }
+      state.peers = (data || []).filter(r => r.student_number !== state.user.studentId).map(r => ({
+        name:r.student_name, studentId:r.student_number, stamps:Number(r.progress?.stamps)||0,
+        verify:Number(r.progress?.verifyCount)||0, chance:Number(r.progress?.chanceCount)||0
+      }));
       const me = {
         name: `${state.user.teamName || state.user.name} (현재)`,
         studentId: state.user.studentId,
@@ -1305,10 +1305,16 @@ create table ot_logs (
       showToast('UTF-8 한글 호환 CSV가 다운로드되었습니다.', 'teal');
     }
 
-    window.onload = function () {
-      loadLocal();
-      if (state.supaUrl) document.getElementById('cfg-supa-url').value = state.supaUrl;
-      if (state.supaKey) document.getElementById('cfg-supa-key').value = state.supaKey;
+    window.onload = async function () {
+      document.getElementById('cloud-form').addEventListener('submit', e => { e.preventDefault(); cloudLogin(false); });
+      document.getElementById('cloud-signup').addEventListener('click', () => cloudLogin(true));
+      if (!cloud) { cloudMessage('Supabase 연결을 불러오지 못했습니다.'); return; }
+      const {data, error} = await cloud.auth.getSession();
+      if (error) cloudMessage(error.message);
+      else if (data.session) await startCloudSession(data.session);
+      cloud.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_IN' && !cloudReady) setTimeout(() => startCloudSession(session), 0);
+      });
     };
   </script>
 </body>
