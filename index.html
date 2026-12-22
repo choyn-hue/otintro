@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OT-Marble v2.0 | 작업치료학개론 15주차 AI 액션러닝</title>
+  <title>OT-Marble v3.0 | 작업치료학개론 15주차 AI 액션러닝</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Noto Sans KR & Inter -->
@@ -175,7 +175,7 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">OT-Marble <span class="text-teal-400">v2.0</span></h1>
+            <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">OT-Marble <span class="text-teal-400">v3.0</span></h1>
             <span id="conn-badge" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Local 모드
             </span>
@@ -202,13 +202,14 @@
     </div>
 
     <!-- 상단 4탭 네비게이션 (로그인 후 표시) -->
-    <nav id="main-tabs" class="hidden max-w-[1400px] mx-auto px-2 sm:px-6 border-t border-slate-800/80 grid grid-cols-4">
+    <nav id="main-tabs" class="hidden max-w-[1400px] mx-auto px-2 sm:px-6 border-t border-slate-800/80 grid grid-cols-5">
       <button onclick="switchTab('board')" id="nav-board" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-teal-300 border-b-2 border-teal-400 flex items-center justify-center gap-1.5 transition">
         <span>🎲</span><span>보드판</span>
       </button>
       <button onclick="switchTab('mission')" id="nav-mission" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
         <span>🤖</span><span class="truncate">AI 미션<span class="hidden sm:inline"> & 채팅</span></span>
       </button>
+      <button onclick="switchTab('factcheck')" id="nav-factcheck" class="tab-btn py-2.5 text-xs sm:text-sm font-bold text-slate-400">🔎 팩트체크</button>
       <button onclick="switchTab('notes')" id="nav-notes" class="tab-btn py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex items-center justify-center gap-1.5 transition">
         <span>📓</span><span class="truncate"><span class="hidden sm:inline">나의 </span>임상 노트</span>
       </button>
@@ -558,6 +559,27 @@
     </section>
   </main>
 
+
+  <main id="tab-factcheck" class="hidden flex-1 w-full max-w-5xl mx-auto p-4 sm:p-6 space-y-4">
+    <section class="bg-[#151a28] border border-slate-800 rounded-2xl p-5 space-y-3">
+      <h2 class="text-xl font-extrabold text-white">공공데이터 팩트체크 센터</h2>
+      <p class="text-sm text-slate-300">한국사회보장정보원 자원정보에서 지역별 자료를 조회하고 검증 로그에 인용하세요.</p>
+      <a class="text-indigo-300 underline text-xs" href="https://www.data.go.kr/data/15001839/openapi.do" target="_blank" rel="noopener">공공데이터포털 원문 및 활용신청</a>
+      <label class="block text-sm">소관 시군구 코드 (10자리)
+        <input id="pd-code" value="1126000000" maxlength="10" class="block w-full mt-1 p-3 rounded-xl bg-slate-950 border border-slate-700">
+      </label>
+      <label class="block text-sm">결과 내 검색어 (선택)
+        <input id="pd-query" placeholder="시설명 또는 서비스명" class="block w-full mt-1 p-3 rounded-xl bg-slate-950 border border-slate-700">
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button onclick="searchPublicData(false)" class="px-4 py-2 rounded-xl bg-indigo-500 text-slate-950 font-bold">실제 데이터 검색</button>
+        <button onclick="searchPublicData(true)" class="px-4 py-2 rounded-xl bg-slate-700">예시 보기</button>
+      </div>
+      <p id="pd-status" role="status" class="text-xs text-amber-300"></p>
+    </section>
+    <div id="pd-results" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  </main>
+
   <!-- ==================== 3. 탭: 나의 임상 노트 (누적 포트폴리오) ==================== -->
   <main id="tab-notes" class="hidden flex-1 max-w-[1100px] w-full mx-auto p-3 sm:p-6 space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2 bg-[#151a28] border border-slate-800 rounded-2xl p-4">
@@ -785,6 +807,7 @@
       document.getElementById('cloud-auth').style.display = 'none';
       document.getElementById('conn-badge').textContent = 'Supabase 연결됨';
       cloudReady = true;
+      setTimeout(() => retrySheetNotes(), 1000);
     }
     async function cloudLogin(signup) {
       if (!cloud) { cloudMessage('Supabase를 불러오지 못했습니다.'); return; }
@@ -879,7 +902,7 @@
     }
 
     function goToLobby() {
-      ['tab-board', 'tab-mission', 'tab-notes', 'tab-admin', 'main-tabs', 'header-status', 'btn-go-lobby'].forEach(id => {
+      ['tab-board', 'tab-mission', 'tab-factcheck', 'tab-notes', 'tab-admin', 'main-tabs', 'header-status', 'btn-go-lobby'].forEach(id => {
         document.getElementById(id).classList.add('hidden');
       });
       document.getElementById('view-lobby').classList.remove('hidden');
@@ -887,7 +910,7 @@
 
     function switchTab(tab) {
       if (tab === 'admin' && !isInstructor()) return;
-      ['board', 'mission', 'notes', 'admin'].forEach(t => {
+      ['board', 'mission', 'factcheck', 'notes', 'admin'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
         const btn = document.getElementById(`nav-${t}`);
         btn.className = t === tab
@@ -1118,9 +1141,12 @@
         title: w.title,
         time: new Date().toLocaleString('ko-KR'),
         userNote: note,
+        citedSource: window.otCitedSource || '',
+        sheetEligible: true,
         aiFeedback: feedback,
         chatCount: MAX_QUESTIONS - state.questionsLeft
       });
+      const submittedNote = state.notes[0];
       state.stamps++;
       state.verifyCount++;
       document.getElementById('verify-input').value = '';
@@ -1129,6 +1155,8 @@
       updateGoalsUI();
       renderNotes();
       persistLocal();
+      window.otCitedSource = '';
+      syncSheetNote(submittedNote.id);
       showToast('나의 임상 노트에 저장되었습니다! 스탬프·검증 역량 +1', 'sky');
       switchTab('notes');
     }
@@ -1330,5 +1358,6 @@
       });
     };
   </script>
+<script src="/ot-integrations.js"></script>
 </body>
 </html>
